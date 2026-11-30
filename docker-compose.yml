@@ -1,22 +1,56 @@
-version: '3.8'
-
 services:
+  database:
+    image: mariadb:10.5
+    restart: always
+    command: --default-authentication-plugin=mysql_native_password
+    volumes:
+      - ./data/database:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "rootpassword"
+      MYSQL_DATABASE: "panel"
+      MYSQL_USER: "pterodactyl"
+      MYSQL_PASSWORD: "password123"
+
+  cache:
+    image: redis:alpine
+    restart: always
+
+  panel:
+    image: ghcr.io/pterodactyl/panel:latest
+    restart: always
+    ports:
+      - "8080:80"
+    links:
+      - database
+      - cache
+    volumes:
+      - ./data/var:/app/var
+      - ./data/nginx:/etc/nginx/http.d
+      - ./data/certs:/etc/letsencrypt
+      - ./data/logs:/app/storage/logs
+    environment:
+      APP_URL: "http://localhost:8080"
+      APP_TIMEZONE: "Asia/Tashkent"
+      APP_SERVICE_AUTHOR: "admin@example.com"
+      DB_HOST: "database"
+      DB_PORT: "3306"
+      DB_DATABASE: "panel"
+      DB_USERNAME: "pterodactyl"
+      DB_PASSWORD: "password123"
+      CACHE_DRIVER: "redis"
+      SESSION_DRIVER: "redis"
+      QUEUE_DRIVER: "redis"
+      REDIS_HOST: "cache"
+
   wings:
     image: ghcr.io/pterodactyl/wings:latest
-    container_name: pterodactyl_wings
     restart: always
     privileged: true
     network_mode: host
-    environment:
-      TZ: "Asia/Tashkent"
-      WINGS_UID: 1000
-      WINGS_GID: 1000
-      WINGS_USERNAME: pterodactyl
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/docker/containers/:/var/lib/docker/containers/
-      - /etc/pterodactyl/:/etc/pterodactyl/
-      - /var/lib/pterodactyl/:/var/lib/pterodactyl/
-      - /var/log/pterodactyl/:/var/log/pterodactyl/
+      - ./data/wings/etc:/etc/pterodactyl/
+      - ./data/wings/lib:/var/lib/pterodactyl/
+      - ./data/wings/log:/var/log/pterodactyl/
       - /tmp/pterodactyl/:/tmp/pterodactyl/
-      - /etc/ssl/certs:/etc/ssl/certs:ro
